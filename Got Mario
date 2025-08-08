@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simple Mario-Style Platformer Demo</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #87ceeb; }
+  canvas { display: block; margin: 0 auto; background: #70c5ce; }
+</style>
+</head>
+<body>
+<canvas id="game" width="640" height="360"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  const GRAVITY = 0.6;
+  const FRICTION = 0.8;
+
+  const keys = {};
+
+  // Player object
+  const player = {
+    x: 50,
+    y: 0,
+    width: 32,
+    height: 48,
+    color: '#d32f2f',
+    dx: 0,
+    dy: 0,
+    onGround: false,
+    speed: 4,
+    jumpStrength: 12,
+  };
+
+  // Simple platforms: x, y, width, height
+  const platforms = [
+    {x: 0, y: 320, width: 640, height: 40},      // ground
+    {x: 150, y: 260, width: 100, height: 15},
+    {x: 300, y: 200, width: 120, height: 15},
+    {x: 470, y: 150, width: 90, height: 15},
+  ];
+
+  // Controls
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    // Prevent scrolling on arrows and space
+    if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+  });
+
+  function rectsColliding(r1, r2) {
+    return !(r2.x > r1.x + r1.width ||
+             r2.x + r2.width < r1.x ||
+             r2.y > r1.y + r1.height ||
+             r2.y + r2.height < r1.y);
+  }
+
+  function update() {
+    // Left/right movement
+    if (keys['ArrowLeft'] || keys['KeyA']) {
+      player.dx = -player.speed;
+    } else if (keys['ArrowRight'] || keys['KeyD']) {
+      player.dx = player.speed;
+    } else {
+      player.dx *= FRICTION;
+      if (Math.abs(player.dx) < 0.1) player.dx = 0;
+    }
+
+    // Jumping
+    if ((keys['ArrowUp'] || keys['Space'] || keys['KeyW']) && player.onGround) {
+      player.dy = -player.jumpStrength;
+      player.onGround = false;
+    }
+
+    // Apply gravity
+    player.dy += GRAVITY;
+
+    // Update position
+    player.x += player.dx;
+    player.y += player.dy;
+
+    // Collision detection with platforms
+    player.onGround = false;
+    for (const plat of platforms) {
+      if (rectsColliding(player, plat)) {
+        // Simple collision resolution
+        // Check vertical collision from above (landing)
+        if (player.dy > 0 && player.y + player.height <= plat.y + player.dy) {
+          player.y = plat.y - player.height;
+          player.dy = 0;
+          player.onGround = true;
+        }
+        // Horizontal collision (left/right)
+        else if (player.dx > 0 && player.x + player.width > plat.x && player.x < plat.x) {
+          player.x = plat.x - player.width;
+          player.dx = 0;
+        }
+        else if (player.dx < 0 && player.x < plat.x + plat.width && player.x + player.width > plat.x + plat.width) {
+          player.x = plat.x + plat.width;
+          player.dx = 0;
+        }
+      }
+    }
+
+    // Boundaries of the canvas
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+    if (player.y > canvas.height) {
+      // Fell off screen: reset position
+      player.x = 50;
+      player.y = 0;
+      player.dx = 0;
+      player.dy = 0;
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw platforms
+    ctx.fillStyle = '#654321';
+    for (const plat of platforms) {
+      ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+    }
+
+    // Draw player
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+  }
+
+  function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  gameLoop();
+})();
+</script>
+</body>
+</html>
